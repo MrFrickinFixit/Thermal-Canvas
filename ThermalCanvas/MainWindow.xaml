@@ -1,0 +1,326 @@
+<Window x:Class="ThermalCanvas.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:local="clr-namespace:ThermalCanvas" Title="Thermal Canvas" Icon="pack://application:,,,/ThermalCanvas;component/Assets/ThermalCanvas.ico"
+        Width="1390" Height="790" MinWidth="1060" MinHeight="560"
+        Background="{StaticResource WorkspaceBrush}" FontFamily="Segoe UI" FontSize="13" Foreground="{StaticResource InkBrush}" Closing="OnClosing">
+    <DockPanel Background="{StaticResource WorkspaceBrush}">
+        <Border DockPanel.Dock="Top" Background="{StaticResource HeaderBrush}" Padding="12,6">
+            <DockPanel>
+                <TextBlock Text="Thermal Canvas" Foreground="#F0F6F6" FontSize="17" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                    <Button Style="{StaticResource HeaderButton}" Content="Commands" Click="ToggleCommandRail"/>
+                    <Button Style="{StaticResource HeaderButton}" Content="New" Click="NewLabel"/>
+                    <Button Style="{StaticResource PrimaryButton}" Content="New from wizard" Click="OpenLabelWizard"/>
+                    <Button Style="{StaticResource HeaderButton}" Content="Open ZPL" Click="OpenLabel"/>
+                    <Button Style="{StaticResource HeaderButton}" Content="Save" Click="SaveLabel"/>
+                    <Button Style="{StaticResource HeaderButton}" Content="Save as" Click="SaveLabelAs"/>
+                </StackPanel>
+            </DockPanel>
+        </Border>
+        <Border DockPanel.Dock="Bottom" Padding="18,6" Background="{StaticResource WorkspaceBrush}">
+            <TextBlock x:Name="Status" Foreground="{StaticResource MutedBrush}" FontSize="12" MinHeight="16" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"/>
+        </Border>
+        <Border DockPanel.Dock="Bottom" Background="{StaticResource HeaderBrush}" Padding="12,6" BorderBrush="{StaticResource LineBrush}" BorderThickness="0,1,0,0">
+            <WrapPanel x:Name="PrintControls" HorizontalAlignment="Left">
+                <Label Content="Printer" Target="{Binding ElementName=PrintMode}"
+                       FontWeight="SemiBold" Padding="0,4,12,4"/>
+                <ComboBox x:Name="PrintMode" Width="145" Margin="0,0,10,0" SelectedIndex="0" SelectionChanged="ChangePrintMode"
+                          AutomationProperties.Name="Print destination">
+                    <ComboBoxItem Content="Windows queue"/>
+                    <ComboBoxItem Content="Direct IP"/>
+                    <ComboBoxItem Content="Print to file"/>
+                </ComboBox>
+                <StackPanel x:Name="QueueSettings" Orientation="Horizontal">
+                    <ComboBox x:Name="Queues" MinWidth="132" MaxWidth="440" Margin="0,0,6,0"
+                              ToolTip="{Binding SelectedItem, RelativeSource={RelativeSource Self}}"
+                              AutomationProperties.Name="Windows print queue" SelectionChanged="QueueSelectionChanged">
+                        <ComboBox.ItemTemplate>
+                            <DataTemplate>
+                                <TextBlock Text="{Binding}" MaxWidth="405" TextTrimming="CharacterEllipsis"/>
+                            </DataTemplate>
+                        </ComboBox.ItemTemplate>
+                    </ComboBox>
+                    <Button Content="Refresh" Click="RefreshQueues"/>
+                </StackPanel>
+                <StackPanel x:Name="NetworkSettings" Orientation="Horizontal" Visibility="Collapsed">
+                    <Label Content="IP address" Target="{Binding ElementName=Address}"/>
+                    <TextBox x:Name="Address" Width="180"/>
+                    <Label Content="Port" Target="{Binding ElementName=Port}"/>
+                    <TextBox x:Name="Port" Text="9100" Width="65" MaxLength="5"/>
+                    <Button x:Name="ConnectButton" Content="Connect" Margin="10,0,8,0" Click="ToggleDirectConnection"/>
+                    <TextBlock x:Name="ConnectionStatus" Text="Disconnected" Foreground="{StaticResource MutedBrush}"
+                               VerticalAlignment="Center" AutomationProperties.LiveSetting="Polite"/>
+                </StackPanel>
+                <Button x:Name="PrintButton" Content="Print ZPL" Style="{StaticResource PrimaryButton}" Click="PrintLabel"/>
+            </WrapPanel>
+        </Border>
+        <DockPanel Margin="6">
+            <Border x:Name="CommandRail" DockPanel.Dock="Left" Width="184" Style="{StaticResource PanelCard}" Margin="0,0,6,0">
+                <DockPanel>
+                    <TextBlock DockPanel.Dock="Top" Text="ZPL commands" Style="{StaticResource PanelTitle}" Margin="0,0,0,9"/>
+                    <Grid DockPanel.Dock="Top" Margin="0,0,0,6">
+                        <TextBox x:Name="CommandSearch" AutomationProperties.Name="Search ZPL commands" TextChanged="FilterCommands"/>
+                        <TextBlock Text="Search commands" Margin="8,0,0,0" VerticalAlignment="Center" IsHitTestVisible="False"
+                                   Foreground="{StaticResource MutedBrush}">
+                            <TextBlock.Style>
+                                <Style TargetType="TextBlock">
+                                    <Setter Property="Visibility" Value="Collapsed"/>
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding Text, ElementName=CommandSearch}" Value="">
+                                            <Setter Property="Visibility" Value="Visible"/>
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </TextBlock.Style>
+                        </TextBlock>
+                    </Grid>
+                    <ListBox x:Name="CommandList" SelectionChanged="CommandPicked" AutomationProperties.Name="ZPL command reference"
+                             ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+                        <ListBox.ItemTemplate>
+                            <DataTemplate>
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="37"/>
+                                        <ColumnDefinition Width="*"/>
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Text="{Binding Code}" Foreground="{StaticResource AccentBrush}" FontFamily="Consolas"/>
+                                    <TextBlock Grid.Column="1" Text="{Binding Name}" TextTrimming="CharacterEllipsis" ToolTip="{Binding Name}"/>
+                                </Grid>
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
+                </DockPanel>
+            </Border>
+        <Grid x:Name="WorkspaceGrid">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition x:Name="SourcePane" Width="52*" MinWidth="252"/>
+                <ColumnDefinition Width="6"/>
+                <ColumnDefinition x:Name="PreviewPane" Width="48*" MinWidth="288"/>
+                <ColumnDefinition Width="6"/>
+                <ColumnDefinition x:Name="InspectorPane" Width="25*" MinWidth="214"/>
+            </Grid.ColumnDefinitions>
+            <Border Style="{StaticResource PanelCard}">
+                <DockPanel>
+                    <DockPanel DockPanel.Dock="Top" Margin="0,0,0,10">
+                        <TextBlock Text="ZPL source" Style="{StaticResource PanelTitle}"/>
+                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                            <ComboBox x:Name="Snippets" Width="100" SelectedIndex="0" AutomationProperties.Name="ZPL snippet">
+                                <ComboBoxItem Content="Text"/>
+                                <ComboBoxItem Content="Box"/>
+                                <ComboBoxItem Content="Code 128"/>
+                                <ComboBoxItem Content="QR code"/>
+                                <ComboBoxItem Content="Circle"/>
+                                <ComboBoxItem Content="Ellipse"/>
+                                <ComboBoxItem Content="Code 39"/>
+                                <ComboBoxItem Content="Horizontal line"/>
+                                <ComboBoxItem Content="Vertical line"/>
+                                <ComboBoxItem Content="Text block"/>
+                            </ComboBox>
+                            <Button Content="Insert" Margin="6,0,0,0" Click="InsertSnippet"/>
+                        </StackPanel>
+                    </DockPanel>
+                    <TextBlock x:Name="FileName" DockPanel.Dock="Top" Foreground="{StaticResource MutedBrush}" Margin="1,0,0,7" TextTrimming="CharacterEllipsis"/>
+                    <Border x:Name="CommandHelp" DockPanel.Dock="Top" Background="{StaticResource HeaderBrush}"
+                            BorderBrush="{StaticResource LineBrush}" BorderThickness="1" CornerRadius="4"
+                            Padding="8,6" Margin="0,0,0,7" Visibility="Collapsed">
+                        <StackPanel>
+                            <TextBlock x:Name="CommandHeading" Foreground="{StaticResource AccentBrush}" FontWeight="SemiBold"/>
+                            <TextBlock x:Name="CommandDescription" Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap" Margin="0,3,0,0"/>
+                            <TextBlock x:Name="CommandSyntax" FontFamily="Consolas" TextWrapping="Wrap" Margin="0,4,0,0"/>
+                        </StackPanel>
+                    </Border>
+                    <Grid Background="{StaticResource SourceBrush}">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="42"/>
+                            <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+                        <local:SourceGutter x:Name="EditorGutter" IsHitTestVisible="False"/>
+                        <AdornerDecorator Grid.Column="1">
+                        <TextBox x:Name="Editor" AcceptsReturn="True" AcceptsTab="True" SpellCheck.IsEnabled="False"
+                                 FontFamily="Cascadia Mono, Consolas" FontSize="14" Background="{StaticResource SourceBrush}"
+                                 Foreground="{StaticResource SourceInkBrush}" BorderBrush="{StaticResource SourceLineBrush}"
+                                 CaretBrush="#82DBC9" Padding="11"
+                                 VerticalContentAlignment="Top" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto"
+                                 TextChanged="SourceChanged" SelectionChanged="SourceCaretChanged" AutomationProperties.Name="ZPL source"/>
+                    </AdornerDecorator>
+                    </Grid>
+                </DockPanel>
+            </Border>
+            <GridSplitter Grid.Column="1" Width="4" HorizontalAlignment="Center" Background="{StaticResource LineBrush}"
+                          ResizeDirection="Columns" ResizeBehavior="PreviousAndNext" ShowsPreview="True"
+                          ToolTip="Resize source and preview" AutomationProperties.Name="Resize source and preview"/>
+            <Border Grid.Column="2" Style="{StaticResource PanelCard}">
+                <DockPanel>
+                    <DockPanel DockPanel.Dock="Top" Margin="0,0,0,8" LastChildFill="False">
+                        <TextBlock Text="Label preview" Style="{StaticResource PanelTitle}"/>
+                        <TextBlock x:Name="EffectiveSize" DockPanel.Dock="Right" VerticalAlignment="Center"
+                                   FontSize="12" Foreground="{StaticResource MutedBrush}"/>
+                    </DockPanel>
+                    <WrapPanel DockPanel.Dock="Top" Margin="0,0,0,8">
+                        <Label Content="Canvas tool" Target="{Binding ElementName=CanvasTool}"/>
+                        <ComboBox x:Name="CanvasTool" Width="132" SelectionChanged="ChangeCanvasTool"/>
+                        <Button Content="Toolbox" Margin="8,0,0,0" Click="OpenToolbox"/>
+                        <Label Content="DPI" Target="{Binding ElementName=Dpi}" Margin="6,0,0,0"/>
+                        <ComboBox x:Name="Dpi" Width="67" SelectedIndex="0" SelectionChanged="PreviewSettingsChanged">
+                            <ComboBoxItem Content="203"/>
+                            <ComboBoxItem Content="300"/>
+                            <ComboBoxItem Content="600"/>
+                            <ComboBoxItem Content="152"/>
+                        </ComboBox>
+                    </WrapPanel>
+                    <WrapPanel DockPanel.Dock="Top" Margin="0,0,0,8">
+                        <CheckBox x:Name="ShowGrid" Content="Grid" Margin="0,0,12,0" VerticalAlignment="Center"
+                                  Checked="GridChanged" Unchecked="GridChanged"/>
+                        <CheckBox x:Name="SnapGrid" Content="Snap" Margin="0,0,8,0" VerticalAlignment="Center"/>
+                        <Label Content="Step (dots)" Target="{Binding ElementName=GridStep}"/>
+                        <TextBox x:Name="GridStep" Width="51" Text="20" MaxLength="3" TextChanged="GridChanged"/>
+                        <TextBlock x:Name="PointerPosition" Margin="12,0,0,0" VerticalAlignment="Center" Foreground="{StaticResource MutedBrush}"/>
+                    </WrapPanel>
+                    <WrapPanel DockPanel.Dock="Bottom" Margin="0,8,0,0">
+                        <StackPanel Orientation="Horizontal">
+                            <Button x:Name="PreviousButton" Content="Previous" Click="PreviousLabel"/>
+                            <Button x:Name="NextButton" Content="Next" Click="NextLabel"/>
+                            <TextBlock x:Name="PageCount" VerticalAlignment="Center" Margin="4,0,12,0"/>
+                        </StackPanel>
+                        <StackPanel HorizontalAlignment="Right" Orientation="Horizontal">
+                            <Button Content="Fit" Click="FitPreview" ToolTip="Fit the entire label to the preview"/>
+                            <Button Content="100%" Click="ActualSize" ToolTip="Show one screen unit per printer dot"/>
+                            <Slider x:Name="Zoom" Width="85" Minimum="5" Maximum="200" Value="75"
+                                    ValueChanged="PreviewSettingsChanged" AutomationProperties.Name="Preview zoom"/>
+                        </StackPanel>
+                    </WrapPanel>
+                    <TextBlock x:Name="PreviewNote" DockPanel.Dock="Bottom" Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap" Margin="0,6,0,0"/>
+                    <Grid Background="{StaticResource HeaderBrush}">
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="22"/>
+                            <RowDefinition Height="*"/>
+                        </Grid.RowDefinitions>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="31"/>
+                            <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Text="dot" FontSize="10" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                   Foreground="{StaticResource MutedBrush}"/>
+                        <local:DotRuler x:Name="HorizontalRuler" Grid.Column="1" IsHitTestVisible="False"/>
+                        <local:DotRuler x:Name="VerticalRuler" Grid.Row="1" IsHitTestVisible="False"/>
+                    <ScrollViewer x:Name="PreviewScroll" Grid.Row="1" Grid.Column="1" Background="{StaticResource StageBrush}" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto"
+                                  SizeChanged="PreviewViewportChanged"
+                                  HorizontalContentAlignment="Center" VerticalContentAlignment="Center" Padding="12">
+                        <Border BorderBrush="{StaticResource StagePaperLineBrush}" BorderThickness="1"
+                                HorizontalAlignment="Center" VerticalAlignment="Center">
+                            <Canvas x:Name="Paper" Background="White" ClipToBounds="True"
+                                    Focusable="True" PreviewKeyDown="NudgeField" MouseLeave="ClearPointer"
+                                    MouseLeftButtonDown="BeginDrag" MouseMove="MoveDrag" MouseLeftButtonUp="FinishDrag"
+                                    LostMouseCapture="CancelDrag"/>
+                        </Border>
+                    </ScrollViewer></Grid>
+                </DockPanel>
+            </Border>
+            <GridSplitter Grid.Column="3" Width="4" HorizontalAlignment="Center" Background="{StaticResource LineBrush}"
+                          ResizeDirection="Columns" ResizeBehavior="PreviousAndNext" ShowsPreview="True"
+                          ToolTip="Resize preview and properties" AutomationProperties.Name="Resize preview and properties"/>
+            <Border Grid.Column="4" Style="{StaticResource PanelCard}">
+                <DockPanel>
+                    <TextBlock DockPanel.Dock="Top" Text="Properties" Style="{StaticResource PanelTitle}" Margin="0,0,0,10"/>
+                    <TabControl x:Name="InspectorTabs" BorderThickness="0" Background="{StaticResource SurfaceBrush}">
+
+                        <TabItem x:Name="FieldTab" Header="Field">
+                            <DockPanel Margin="1,8,1,0">
+                                <ComboBox x:Name="FieldList" DockPanel.Dock="Top" SelectionChanged="FieldPicked"
+                                          AutomationProperties.Name="Field on current label" Margin="0,0,0,8"/>
+                                <Button x:Name="ApplyFieldButton" DockPanel.Dock="Bottom" Content="Apply field changes"
+                                        Style="{StaticResource PrimaryButton}" Click="ApplyField" Margin="0,8,0,0"/>
+                                <ScrollViewer VerticalScrollBarVisibility="Auto">
+                                    <StackPanel>
+                                <WrapPanel Margin="0,0,0,6">
+                                    <Button x:Name="SourceButton" Content="Go to source" Click="GoToFieldSource"/>
+                                    <Button x:Name="CenterXButton" Content="Center X" Click="CenterField"/>
+                                    <Button x:Name="CenterYButton" Content="Center Y" Click="CenterField"/>
+                                </WrapPanel>
+                                <WrapPanel Margin="0,0,0,6">
+                                    <Button x:Name="DuplicateButton" Content="Duplicate" Click="DuplicateField"/>
+                                    <Button x:Name="DeleteFieldButton" Content="Delete" Click="DeleteField"/>
+                                </WrapPanel>
+                                <WrapPanel Margin="0,0,0,6">
+                                    <ComboBox x:Name="AlignmentChoice" Width="98" SelectedIndex="0" AutomationProperties.Name="Label alignment edge">
+                                        <ComboBoxItem Content="Left edge"/>
+                                        <ComboBoxItem Content="Right edge"/>
+                                        <ComboBoxItem Content="Top edge"/>
+                                        <ComboBoxItem Content="Bottom edge"/>
+                                        <ComboBoxItem Content="Center both"/>
+                                    </ComboBox>
+                                    <Button x:Name="AlignButton" Content="Align" Click="AlignField" Margin="6,0,0,0"/>
+                                </WrapPanel>
+                                <WrapPanel Margin="0,0,0,6">
+                                    <Button x:Name="DistributeX" Content="Space X" Click="DistributeFields" ToolTip="Equal horizontal gaps between selected fields"/>
+                                    <Button x:Name="DistributeY" Content="Space Y" Click="DistributeFields" ToolTip="Equal vertical gaps between selected fields"/>
+                                    <TextBlock x:Name="GroupSelection" VerticalAlignment="Center"/>
+                                </WrapPanel>
+                                        <StackPanel x:Name="FieldProperties"/>
+                                    </StackPanel>
+                                </ScrollViewer>
+                            </DockPanel>
+                        </TabItem>
+                        <TabItem Header="Label">
+                            <DockPanel Margin="1,8,1,0">
+                                <WrapPanel DockPanel.Dock="Top" Margin="0,0,0,7">
+                                    <ComboBox x:Name="StockSize" Width="113" SelectedIndex="0" AutomationProperties.Name="Label stock">
+                                        <ComboBoxItem Content="4 × 2 in" Tag="4,2"/>
+                                        <ComboBoxItem Content="4 × 6 in" Tag="4,6"/>
+                                        <ComboBoxItem Content="2 × 1 in" Tag="2,1"/>
+                                        <ComboBoxItem Content="3 × 2 in" Tag="3,2"/>
+                                    </ComboBox>
+                                    <Button x:Name="StockButton" Content="Use size" Margin="6,0,0,0" Click="UseStockSize"/>
+                                </WrapPanel>
+                                <Button x:Name="ApplyLabelButton" DockPanel.Dock="Bottom" Content="Apply label changes"
+                                        Click="ApplyLabel" Margin="0,8,0,0"/>
+                                <ScrollViewer VerticalScrollBarVisibility="Auto">
+                                    <StackPanel>
+                                        <StackPanel x:Name="SizeProperties"/>
+                                        <StackPanel x:Name="LabelProperties"/>
+                                    </StackPanel>
+                                </ScrollViewer>
+                            </DockPanel>
+                        </TabItem>
+                        <TabItem Header="Variables" x:Name="VariablesTab">
+                            <DockPanel Margin="1,8,1,0">
+                                <StackPanel DockPanel.Dock="Top" Margin="0,0,0,8">
+                                    <Label Content="Target field" Target="{Binding ElementName=VariableTarget}" Padding="0,2"/>
+                                    <ComboBox x:Name="VariableTarget" DisplayMemberPath="Label"
+                                              SelectionChanged="VariableTargetPicked" Margin="0,0,0,5"/>
+                                    <Label Content="Variable name" Target="{Binding ElementName=NewVariableName}" Padding="0,2"/>
+                                    <TextBox x:Name="NewVariableName" PreviewKeyDown="AddVariableOnEnter" Margin="0,0,0,5"/>
+                                    <Label Content="Initial value (optional)" Target="{Binding ElementName=NewVariableValue}" Padding="0,2"/>
+                                    <TextBox x:Name="NewVariableValue" PreviewKeyDown="AddVariableOnEnter" Margin="0,0,0,5"/>
+                                    <Button Content="Insert variable" Click="AddVariableToField" Margin="0"/>
+                                    <Separator Margin="0,8,0,5"/>
+                                    <TextBlock x:Name="VariableValuesHeading" Text="Variable values" FontWeight="SemiBold"/>
+                                </StackPanel>
+                                <ScrollViewer VerticalScrollBarVisibility="Auto">
+                                    <StackPanel x:Name="VariableRows"/>
+                                </ScrollViewer>
+                            </DockPanel>
+                        </TabItem>
+                        <TabItem x:Name="ToolboxTab" Header="Tools">
+                            <ScrollViewer VerticalScrollBarVisibility="Auto" Margin="1,8,1,0">
+                                <StackPanel x:Name="ToolboxPanel"/>
+                            </ScrollViewer>
+                        </TabItem>
+                    </TabControl>
+                </DockPanel>
+            </Border>
+        </Grid>
+        </DockPanel>
+    </DockPanel>
+</Window>
+
+
+
+
+
+
+
+
+
+
