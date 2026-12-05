@@ -8,7 +8,7 @@ Thermal Canvas is a native Windows label designer for ZPL-compatible printers. E
 
 Thermal Canvas is free to use. Donations are optional and help support continued development.
 
-[Support Thermal Canvas on PayPal](https://www.paypal.com/qrcodes/p2pqrc/3632MWNEWV62Q)
+[Support Thermal Canvas on PayPal](https://paypal.me/bdiffenbaugh)
 
 ## Features
 
