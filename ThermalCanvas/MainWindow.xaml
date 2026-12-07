@@ -44,11 +44,20 @@
                     <Button Content="Refresh" Click="RefreshQueues"/>
                 </StackPanel>
                 <StackPanel x:Name="NetworkSettings" Orientation="Horizontal" Visibility="Collapsed">
-                    <Label Content="IP address" Target="{Binding ElementName=Address}"/>
-                    <TextBox x:Name="Address" Width="180"/>
-                    <Label Content="Port" Target="{Binding ElementName=Port}"/>
-                    <TextBox x:Name="Port" Text="9100" Width="65" MaxLength="5"/>
-                    <Button x:Name="ConnectButton" Content="Connect" Margin="10,0,8,0" Click="ToggleDirectConnection"/>
+                    <Label Content="Connection" Target="{Binding ElementName=SavedConnections}" Padding="0,4,8,4"/>
+                    <ComboBox x:Name="SavedConnections" MinWidth="210" MaxWidth="280" Margin="0,0,6,0"
+                              ToolTip="{Binding SelectedItem, RelativeSource={RelativeSource Self}}"
+                              AutomationProperties.Name="Saved IP connections" SelectionChanged="ConnectionSelectionChanged"
+                              IsEditable="False" VerticalAlignment="Center">
+                        <ComboBox.ItemTemplate>
+                            <DataTemplate>
+                                <TextBlock Text="{Binding}" MaxWidth="240" TextTrimming="CharacterEllipsis"/>
+                            </DataTemplate>
+                        </ComboBox.ItemTemplate>
+                    </ComboBox>
+                    <Button Content="New" Click="AddNewConnection" Margin="0,0,6,0" VerticalAlignment="Center"/>
+                    <Button x:Name="EditConnectionButton" Content="Edit" Click="EditConnection" Margin="0,0,10,0" VerticalAlignment="Center" IsEnabled="False"/>
+                    <Button x:Name="ConnectButton" Content="Connect" Margin="0,0,8,0" Click="ToggleDirectConnection" VerticalAlignment="Center"/>
                     <TextBlock x:Name="ConnectionStatus" Text="Disconnected" Foreground="{StaticResource MutedBrush}"
                                VerticalAlignment="Center" AutomationProperties.LiveSetting="Polite"/>
                 </StackPanel>

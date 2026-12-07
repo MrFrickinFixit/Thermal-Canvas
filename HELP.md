@@ -51,6 +51,15 @@ Saving the ZPL preserves the placeholders. Entered values belong to the open doc
 
 Thermal Canvas saves the print destination, printer queue, IP address, and port on a normal close. The workspace layout and preview zoom are also restored on startup. Settings are stored under `%LOCALAPPDATA%\Thermal Canvas\`.
 
+### Direct IP Connection History
+
+When using **Direct IP** mode, Thermal Canvas saves recently used connections for quick access:
+
+- **New**: Click **New** to open the connection dialog and add a new IP address and port.
+- **Edit**: Click **Edit** to modify the currently selected connection's IP address or port.
+- **Connection history**: The dropdown displays up to 20 recent connections, with the most recently used shown first.
+- **History persistence**: Saved connections survive application restarts and are stored in `%LOCALAPPDATA%\Thermal Canvas\ip_history.json`.
+
 ## Troubleshooting
 
 - **The layout is the wrong size.** Check the DPI and the label's **Width** and **Height** in **Properties → Label**. Existing `^PW` and `^LL` values determine the preview's dot dimensions.

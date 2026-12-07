@@ -2,7 +2,7 @@
 
 Thermal Canvas is a native Windows label designer for ZPL-compatible printers. Edit ZPL side by side with a live preview, build labels with a visual toolbox, and print through a Windows queue or by connecting directly to the printer's IP address.
 
-**Version 1.0.0** · [User guide](HELP.md)
+**Version 1.0.1** · [Changelog](CHANGELOG.md) · [User guide](HELP.md)
 
 ## Free to use
 
@@ -42,7 +42,53 @@ Publish a framework-dependent Windows x64 build:
 dotnet publish ThermalCanvas -c Release -r win-x64 --self-contained false
 ```
 
-Package the full contents of `ThermalCanvas/bin/Release/net8.0-windows/win-x64/publish/` together. Update the `Version` property in [ThermalCanvas.csproj](ThermalCanvas/ThermalCanvas.csproj) and the release version above when preparing a new release.
+Package the full contents of `ThermalCanvas/bin/Release/net8.0-windows/win-x64/publish/` together. Update the `Version` property in [ThermalCanvas.csproj](ThermalCanvas/ThermalCanvas.csproj) and the [changelog](CHANGELOG.md) when preparing a new release.
+
+### Release checklist
+
+1. Update version in `ThermalCanvas/ThermalCanvas.csproj`
+   ```xml
+   <Version>X.Y.Z</Version>
+   ```
+
+2. Update version and links in `README.md`
+   ```markdown
+   **Version X.Y.Z** · [Changelog](CHANGELOG.md) · [User guide](HELP.md)
+   ```
+
+3. Document changes in `CHANGELOG.md`
+   - Add new section with version and date
+   - Categorize changes (Added, Fixed, Changed, Removed)
+   - Follow [Keep a Changelog](https://keepachangelog.com/) format
+
+4. Build Release configuration
+   ```powershell
+   dotnet build ThermalCanvas -c Release
+   ```
+
+5. Run automated tests (if available)
+   ```powershell
+   dotnet test
+   ```
+
+6. Publish Release build
+   ```powershell
+   dotnet publish ThermalCanvas -c Release -r win-x64 --self-contained false
+   ```
+
+7. Verify published files
+   - Check `ThermalCanvas/bin/Release/net8.0-windows/win-x64/publish/`
+   - Should contain: `ThermalCanvas.exe`, `ThermalCanvas.dll`, and all runtime dependencies
+
+8. Create installer or archive
+   - For MSI installer: use [WiX Toolset](https://wixtoolset.org/) with the publish output
+   - For portable: zip the entire `publish/` directory
+   - For GitHub release: attach executable or archive to the release tag
+
+9. Publish to repository
+   - Create git tag: `git tag v1.0.1`
+   - Push tag: `git push origin v1.0.1`
+   - Create GitHub release with changelog summary and download link
 
 ## Preview coverage
 

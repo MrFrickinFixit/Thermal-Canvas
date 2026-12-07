@@ -1,5 +1,6 @@
 using System;
 using System.Windows;
+using System.Windows.Controls;
 
 namespace ThermalCanvas;
 
@@ -9,6 +10,9 @@ public partial class MainWindow
 
     private void InitializeWorkspace()
     {
+        // Load IP address history
+        ipAddressHistory = IpAddressHistory.Read(IpAddressHistory.HistoryPath);
+
         if (WorkspaceLayout.Read(WorkspaceLayout.SettingsPath) is { } layout)
             RestoreWorkspace(layout);
 
@@ -49,8 +53,24 @@ public partial class MainWindow
         CommandRail.Visibility = layout.ShowCommandRail == false ? Visibility.Collapsed : Visibility.Visible;
         if (layout.InspectorTab >= 0 && layout.InspectorTab < InspectorTabs.Items.Count)
             InspectorTabs.SelectedIndex = layout.InspectorTab;
-        Address.Text = layout.PrinterAddress ?? "";
-        Port.Text = layout.PrinterPort ?? "9100";
+
+        // Load IP address history into ViewModel
+        if (addressHistoryViewModel != null && ipAddressHistory != null)
+        {
+            addressHistoryViewModel.LoadFromHistory(ipAddressHistory);
+            System.Diagnostics.Debug.WriteLine($"Loaded {ipAddressHistory.Entries.Count} IP addresses into SavedConnections");
+
+            // Select the last used connection if it exists in history
+            if (!string.IsNullOrEmpty(layout.PrinterAddress) && !string.IsNullOrEmpty(layout.PrinterPort))
+            {
+                string lastConnection = $"{layout.PrinterAddress}:{layout.PrinterPort}";
+                if (SavedConnections.Items.Contains(lastConnection))
+                {
+                    SavedConnections.SelectedItem = lastConnection;
+                }
+            }
+        }
+
         preferredQueue = layout.PrinterQueue;
         PrintMode.SelectedIndex = layout.PrintToFile ? 2 : layout.UseDirectIp ? 1 : 0;
         if (layout.Maximized)
@@ -66,14 +86,25 @@ public partial class MainWindow
             !double.IsFinite(bounds.Width) || !double.IsFinite(bounds.Height))
             return null;
 
+        // Get current selected connection IP and Port
+        string printerAddress = "";
+        string printerPort = "9100";
+
+        string? selected = SavedConnections.SelectedItem as string;
+        if (!string.IsNullOrEmpty(selected) && AddressHistoryViewModel.TryParseEntry(selected, out string ip, out int port))
+        {
+            printerAddress = ip;
+            printerPort = port.ToString();
+        }
+
         return new(bounds.Left, bounds.Top, bounds.Width, bounds.Height,
             lastVisibleState == WindowState.Maximized, SourcePane.Width.Value, PreviewPane.Width.Value,
             InspectorPane.Width.Value, Zoom.Value, InspectorTabs.SelectedIndex)
         {
             UseDirectIp = PrintMode.SelectedIndex == 1,
             PrintToFile = PrintMode.SelectedIndex == 2,
-            PrinterAddress = Address.Text.Trim(),
-            PrinterPort = Port.Text.Trim(),
+            PrinterAddress = printerAddress,
+            PrinterPort = printerPort,
             PrinterQueue = preferredQueue,
             AutoFitPreview = autoFitPreview,
             ShowCommandRail = CommandRail.Visibility == Visibility.Visible

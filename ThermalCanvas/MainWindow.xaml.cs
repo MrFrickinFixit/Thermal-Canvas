@@ -43,6 +43,7 @@ public partial class MainWindow : Window
     private bool autoFitPreview = true;
     private bool applyingFit;
     private string? preferredQueue;
+    private AddressHistoryViewModel? addressHistoryViewModel;
 
     public MainWindow()
     {
@@ -55,7 +56,13 @@ public partial class MainWindow : Window
         InitializeToolbox();
         InitializeGuides();
         InitializeSizeEditor();
+
+        // Initialize address history ViewModel BEFORE InitializeWorkspace
+        addressHistoryViewModel = new AddressHistoryViewModel();
+        SavedConnections.ItemsSource = addressHistoryViewModel.Addresses;
+
         InitializeWorkspace();
+
         ready = true;
         previewTimer.Tick += (_, _) => { previewTimer.Stop(); RenderPreview(); };
         LoadDocument(Sample, null, Utf8);
@@ -426,6 +433,12 @@ public partial class MainWindow : Window
         {
             DisconnectDirect();
             CaptureWorkspace()?.Write(WorkspaceLayout.SettingsPath);
+
+            // Save IP address history
+            if (ipAddressHistory != null)
+            {
+                ipAddressHistory.Write(IpAddressHistory.HistoryPath);
+            }
         }
     }
 

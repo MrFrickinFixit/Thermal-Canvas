@@ -5,6 +5,7 @@ using System.Net;
 using System.Net.Sockets;
 using System.Threading.Tasks;
 using System.Windows;
+using System.Windows.Controls;
 using System.Windows.Media;
 using System.Windows.Threading;
 
@@ -15,16 +16,100 @@ public partial class MainWindow
     private readonly DispatcherTimer connectionMonitor = new() { Interval = TimeSpan.FromSeconds(1) };
     private TcpClient? directConnection;
     private bool networkBusy;
+    private IpAddressHistory? ipAddressHistory;
+    private string? currentConnectionAddress;
+    private int currentConnectionPort;
 
     private IPEndPoint? ReadPrinterEndpoint()
     {
-        if (IPAddress.TryParse(Address.Text.Trim(), out IPAddress? address) &&
-            int.TryParse(Port.Text, NumberStyles.None, CultureInfo.InvariantCulture, out int port) && port is >= 1 and <= 65535)
-            return new IPEndPoint(address, port);
+        // Get endpoint from selected connection
+        string? selected = SavedConnections.SelectedItem as string;
+        if (string.IsNullOrEmpty(selected))
+        {
+            SetConnectionStatus("No connection selected", (Brush)FindResource("ErrorBrush"));
+            Status.Text = "Select a connection or add a new one.";
+            return null;
+        }
 
-        SetConnectionStatus("Invalid address or port", (Brush)FindResource("ErrorBrush"));
-        Status.Text = "Enter a valid IP address and TCP port.";
-        return null;
+        if (!AddressHistoryViewModel.TryParseEntry(selected, out string ip, out int port))
+        {
+            SetConnectionStatus("Invalid connection format", (Brush)FindResource("ErrorBrush"));
+            Status.Text = "The selected connection has an invalid format.";
+            return null;
+        }
+
+        if (!IPAddress.TryParse(ip, out IPAddress? address))
+        {
+            SetConnectionStatus("Invalid IP address", (Brush)FindResource("ErrorBrush"));
+            Status.Text = "The selected connection has an invalid IP address.";
+            return null;
+        }
+
+        return new IPEndPoint(address, port);
+    }
+
+    private void AddNewConnection(object sender, RoutedEventArgs e)
+    {
+        var dialog = new AddDirectIpDialog();
+        if (dialog.ShowDialog() == true)
+        {
+            // Add to history
+            if (ipAddressHistory != null)
+            {
+                ipAddressHistory.AddEntry(dialog.IpAddress!, dialog.Port);
+            }
+
+            // Update ViewModel
+            if (addressHistoryViewModel != null)
+            {
+                addressHistoryViewModel.AddAddress(dialog.IpAddress!, dialog.Port);
+                SavedConnections.SelectedItem = $"{dialog.IpAddress}:{dialog.Port}";
+            }
+
+            Status.Text = $"Added connection {dialog.IpAddress}:{dialog.Port}";
+        }
+    }
+
+    private void EditConnection(object sender, RoutedEventArgs e)
+    {
+        string? selected = SavedConnections.SelectedItem as string;
+        if (string.IsNullOrEmpty(selected))
+            return;
+
+        if (!AddressHistoryViewModel.TryParseEntry(selected, out string ip, out int port))
+            return;
+
+        var dialog = new AddDirectIpDialog(ip, port, isEdit: true);
+        if (dialog.ShowDialog() == true)
+        {
+            // Remove old entry
+            if (addressHistoryViewModel != null && ipAddressHistory != null)
+            {
+                addressHistoryViewModel.Addresses.Remove(selected);
+
+                // Add updated entry
+                ipAddressHistory.AddEntry(dialog.IpAddress!, dialog.Port);
+                addressHistoryViewModel.AddAddress(dialog.IpAddress!, dialog.Port);
+                SavedConnections.SelectedItem = $"{dialog.IpAddress}:{dialog.Port}";
+            }
+
+            Status.Text = $"Updated connection to {dialog.IpAddress}:{dialog.Port}";
+        }
+    }
+
+    private void ConnectionSelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        string? selected = SavedConnections.SelectedItem as string;
+        if (!string.IsNullOrEmpty(selected) && AddressHistoryViewModel.TryParseEntry(selected, out string ip, out int port))
+        {
+            currentConnectionAddress = ip;
+            currentConnectionPort = port;
+            EditConnectionButton.IsEnabled = true;
+        }
+        else
+        {
+            EditConnectionButton.IsEnabled = false;
+        }
     }
 
     private async void ToggleDirectConnection(object sender, RoutedEventArgs e)
@@ -138,7 +223,7 @@ public partial class MainWindow
 
     private void UpdateConnectionControls()
     {
-        Address.IsEnabled = Port.IsEnabled = !networkBusy && directConnection is null;
+        SavedConnections.IsEnabled = !networkBusy && directConnection is null;
         PrintMode.IsEnabled = ConnectButton.IsEnabled = !networkBusy;
         ConnectButton.Content = directConnection is null ? "Connect" : "Disconnect";
     }
